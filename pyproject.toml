@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wechat-tail"
+version = "0.1.0"
+description = "Stream new messages from selected WeChat groups into a terminal (macOS, accessibility API)"
+requires-python = ">=3.10"
+dependencies = [
+    "pyobjc-framework-ApplicationServices>=10.0",
+    "pyyaml>=6.0",
+]
+
+[project.scripts]
+wechat-tail = "wechat_tail.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["wechat_tail*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
