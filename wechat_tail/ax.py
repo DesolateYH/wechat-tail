@@ -14,8 +14,10 @@ from ApplicationServices import (
     AXUIElementCopyAttributeNames,
     AXUIElementCopyAttributeValue,
     AXUIElementCreateApplication,
+    AXUIElementSetAttributeValue,
     kAXChildrenAttribute,
     kAXErrorSuccess,
+    kAXMinimizedAttribute,
     kAXParentAttribute,
     kAXRoleAttribute,
     kAXTitleAttribute,
@@ -66,6 +68,26 @@ def children(el: Any) -> list:
 
 def parent(el: Any) -> Any:
     return get(el, kAXParentAttribute)
+
+
+def set_attr(el: Any, name: str, value: Any) -> bool:
+    return AXUIElementSetAttributeValue(el, name, value) == kAXErrorSuccess
+
+
+def minimize(el: Any) -> bool:
+    return set_attr(el, kAXMinimizedAttribute, True)
+
+
+def ancestor(el: Any, role: str, max_hops: int = 8) -> Any:
+    """First ancestor with the given role, or None."""
+    node = el
+    for _ in range(max_hops):
+        node = parent(node)
+        if node is None:
+            return None
+        if role_of(node) == role:
+            return node
+    return None
 
 
 def windows(el: Any) -> list:

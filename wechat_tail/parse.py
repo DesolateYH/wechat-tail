@@ -32,7 +32,7 @@ TIME_PATTERNS = (
     re.compile(r"^星期[一二三四五六日天]$"),
     re.compile(r"^\d{4}[/-]\d{1,2}[/-]\d{1,2}$"),
     re.compile(r"^\d{1,2}[/-]\d{1,2}$"),
-    re.compile(r"^\d{1,2}月\d{1,2}日$"),
+    re.compile(r"^\d{1,2}月\d{1,2}日(\s+\d{1,2}:\d{2})?$"),
 )
 
 UNREAD = re.compile(r"^\[(\d+)条\]\s*")

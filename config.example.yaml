@@ -12,3 +12,6 @@ detail: true
 # 颜色和未读数
 color: true
 show_unread: true
+
+# 微信窗口被关掉时，自动重开并立刻收成最小化（否则读取会中断）
+watchdog: true

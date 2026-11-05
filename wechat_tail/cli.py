@@ -22,6 +22,8 @@ CONFIG_PATHS = (
     Path.home() / ".config" / "wechat-tail" / "config.yaml",
 )
 
+WATCHDOG_COOLDOWN = 30.0
+
 PERMISSION_HELP = """\
 wechat-tail needs the macOS Accessibility permission.
 
@@ -37,6 +39,7 @@ class Config:
     detail: bool = True
     color: bool = True
     show_unread: bool = True
+    watchdog: bool = True
 
 
 def load_config(path: Path | None = None) -> Config:
@@ -50,6 +53,7 @@ def load_config(path: Path | None = None) -> Config:
                 detail=bool(data.get("detail", True)),
                 color=bool(data.get("color", True)),
                 show_unread=bool(data.get("show_unread", True)),
+                watchdog=bool(data.get("watchdog", True)),
             )
     return Config()
 
@@ -108,6 +112,8 @@ def _run_loop(config: Config, once: bool = False) -> int:
     warned_window = False
     warned_missing = False
     last_error = ""
+    next_watchdog = 0.0
+    suppress_detail_until = 0.0
 
     while True:
         try:
@@ -120,6 +126,19 @@ def _run_loop(config: Config, once: bool = False) -> int:
             continue
 
         if not rows and not wechat.window_open():
+            if config.watchdog and not once and time.monotonic() >= next_watchdog:
+                next_watchdog = time.monotonic() + WATCHDOG_COOLDOWN
+                if wechat.reopen_and_minimize():
+                    print(
+                        "WeChat's window was closed; reopened and minimised it.",
+                        file=sys.stderr,
+                    )
+                    warned_window = False
+                    # Restoring the window can also restore a different chat,
+                    # which must not look like the user opening one.
+                    last_chat = wechat.current_chat()
+                    suppress_detail_until = time.monotonic() + 3.0
+                    continue
             if not warned_window:
                 print(
                     "WeChat's main window is closed; open it (minimising is fine) "
@@ -152,7 +171,13 @@ def _run_loop(config: Config, once: bool = False) -> int:
 
         if config.detail:
             chat = wechat.current_chat()
-            if chat and chat != last_chat:
+            worth_showing = (
+                chat is not None
+                and chat != last_chat
+                and time.monotonic() >= suppress_detail_until
+                and (not config.groups or chat in config.groups)
+            )
+            if worth_showing:
                 texts = wechat.bubbles()
                 if texts:
                     for line in renderer.detail_block(chat, texts):
@@ -176,6 +201,11 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--dump-ax", action="store_true", help="print the accessibility tree and exit")
     parser.add_argument("--once", action="store_true", help="read one cycle and exit")
     parser.add_argument("--no-detail", action="store_true", help="do not print bubbles when you open a chat")
+    parser.add_argument(
+        "--no-watchdog",
+        action="store_true",
+        help="do not reopen WeChat's window when you close it",
+    )
     parser.add_argument("--no-color", action="store_true", help="disable colours")
     return parser
 
@@ -205,6 +235,8 @@ def main(argv: list[str] | None = None) -> int:
         config.detail = False
     if args.no_color:
         config.color = False
+    if args.no_watchdog:
+        config.watchdog = False
 
     if args.list:
         try:

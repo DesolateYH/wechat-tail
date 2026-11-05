@@ -22,8 +22,10 @@ read child by child.
 from __future__ import annotations
 
 import re
+import subprocess
+import time
 
-from AppKit import NSRunningApplication
+from AppKit import NSRunningApplication, NSWorkspace
 
 from . import ax
 from .parse import is_time_label
@@ -116,6 +118,48 @@ def bubbles() -> list[str]:
             continue
         texts.append(text)
     return texts
+
+
+def main_window():
+    """The AXWindow that hosts the sidebar, or None when the window is closed."""
+    sidebar = _find_list(SIDEBAR_LIST_TITLE)
+    if sidebar is None:
+        return None
+    return ax.ancestor(sidebar, "AXWindow")
+
+
+def _restore_focus(target_pid: int | None) -> None:
+    if target_pid is None or target_pid == pid():
+        return
+    previous = NSRunningApplication.runningApplicationWithProcessIdentifier_(target_pid)
+    if previous is not None:
+        # NSApplicationActivateIgnoringOtherApps
+        previous.activateWithOptions_(2)
+
+
+def reopen_and_minimize(timeout: float = 5.0) -> bool:
+    """Recreate WeChat's main window and minimise it straight away.
+
+    Closing the window destroys the accessibility tree, so the only way to keep
+    reading in the background is to not let it stay closed. Focus is handed
+    back to whatever app was in front.
+    """
+    front = NSWorkspace.sharedWorkspace().frontmostApplication()
+    front_pid = front.processIdentifier() if front else None
+
+    subprocess.run(["open", "-b", BUNDLE_ID], check=False, capture_output=True)
+
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        window = main_window()
+        if window is not None:
+            ax.minimize(window)
+            _restore_focus(front_pid)
+            return True
+        time.sleep(0.2)
+
+    _restore_focus(front_pid)
+    return False
 
 
 def dump_tree(max_depth: int = 40, max_lines: int = 400) -> list[str]:
