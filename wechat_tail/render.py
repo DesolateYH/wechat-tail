@@ -9,9 +9,11 @@ from datetime import datetime
 from .parse import Row
 
 RESET = "\033[0m"
-DIM = "\033[2m"
-BOLD = "\033[1m"
-YELLOW = "\033[33m"
+
+# SGR parameters, not full escape sequences: ``_paint`` wraps them itself.
+DIM = 2
+BOLD = 1
+YELLOW = 33
 
 # 256-colour-safe foreground codes; picked to stay readable on dark terminals.
 PALETTE = (36, 33, 35, 32, 34, 31, 96, 95)

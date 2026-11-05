@@ -1,9 +1,20 @@
 from datetime import datetime
 
+import re
+
 from wechat_tail.parse import parse_row
 from wechat_tail.render import Renderer
 
 NOW = datetime(2026, 11, 4, 19, 4, 5)
+
+
+def test_colour_mode_emits_well_formed_sequences():
+    row = parse_row("产品迭代群\n[2条] 张三: 这个版本什么时候发\n19:04\n消息免打扰")
+    line = Renderer(color=True).line(row, now=NOW)
+    assert "\033[\033[" not in line
+    for sequence in re.findall(r"\033\[[0-9;]*m", line):
+        assert sequence in {"\033[0m"} or sequence.endswith("m")
+    assert line.count("\033[0m") >= 3
 
 
 def test_plain_line_has_no_escape_codes_when_colour_is_off():
